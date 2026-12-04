@@ -1,5 +1,5 @@
 // Service Worker: guarda o app para abrir offline. Troque VERSAO ao publicar mudanças.
-const VERSAO = 'cf-v1';
+const VERSAO = 'cf-v2';
 const ARQUIVOS = ['./', 'index.html', 'estilo.css', 'app.js', 'manifest.webmanifest', 'icone-192.png', 'icone-180.png', 'icone-512.png'];
 
 self.addEventListener('install', (e) => {

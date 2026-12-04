@@ -79,6 +79,13 @@
     b.style.width = pct + '%';
     b.classList.toggle('alto', r.renda > 0 && r.gasto > r.renda);
 
+    // Aviso de backup: só aparece se já existem dados e o último backup está velho
+    const dias = diasSemBackup();
+    const temDados = estado.fixas.length || estado.lanc.length;
+    const av = $('#avisoBackup');
+    av.hidden = !(temDados && (dias === null || dias >= DIAS_AVISO));
+    av.textContent = dias === null ? 'Você ainda não salvou um backup. Toque aqui.' : `Último backup há ${dias} dias. Toque para salvar.`;
+
     $('#totalLanc').textContent = brl.format(r.tl);
     $('#totalFixas').textContent = brl.format(r.tf);
 
@@ -225,8 +232,8 @@
       <h3>Menu</h3>
       <button class="btn sec" id="mSalario">Salário líquido</button>
       <button class="btn sec" id="mNubank">Colar despesas do Nubank</button>
-      <button class="btn sec" id="mExportar">Exportar backup</button>
-      <button class="btn sec" id="mImportar">Importar backup</button>
+      <button class="btn sec" id="mExportar">Salvar backup (WhatsApp / Arquivos)</button>
+      <button class="btn sec" id="mImportar">Restaurar backup</button>
       <input type="file" id="arquivo" accept="application/json,.json" hidden>
       <p class="dica">Os dados ficam só neste aparelho. Exporte um backup de vez em quando.</p>`);
     $('#mSalario').addEventListener('click', folhaSalario);
@@ -284,13 +291,40 @@
   }
 
   // ---------- Backup ----------
-  function exportar() {
-    const blob = new Blob([JSON.stringify(estado, null, 2)], { type: 'application/json' });
+  const CHAVE_BACKUP = 'cf_ultimo_backup';
+  const DIAS_AVISO = 15;
+
+  function marcarBackup() {
+    try { localStorage.setItem(CHAVE_BACKUP, String(Date.now())); } catch { /* ignora */ }
+    render();
+  }
+  // Dias desde o último backup (null = nunca fez)
+  function diasSemBackup() {
+    try {
+      const t = Number(localStorage.getItem(CHAVE_BACKUP));
+      return t ? Math.floor((Date.now() - t) / 86400000) : null;
+    } catch { return null; }
+  }
+
+  // Abre o menu de compartilhar do iOS (WhatsApp, Arquivos, iCloud...); sem suporte, baixa o arquivo
+  async function exportar() {
+    const nome = `financas-backup-${hoje()}.json`;
+    const arquivo = new File([JSON.stringify(estado, null, 2)], nome, { type: 'application/json' });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+        await navigator.share({ files: [arquivo], title: 'Backup Finanças' });
+        marcarBackup();
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // usuário fechou o menu sem enviar
+    }
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `financas-backup-${hoje()}.json`;
+    a.href = URL.createObjectURL(arquivo);
+    a.download = nome;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    marcarBackup();
   }
   function importar(ev) {
     const arq = ev.target.files[0];
@@ -312,6 +346,7 @@
   $('#mesProximo').addEventListener('click', () => { mesVisto = somaMes(mesVisto, 1); render(); });
   $('#mesAtual').addEventListener('click', () => { mesVisto = hoje(); render(); });
   $('#novo').addEventListener('click', folhaNovo);
+  $('#avisoBackup').addEventListener('click', exportar);
   $('#abrirMenu').addEventListener('click', folhaMenu);
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-lanc],[data-fixa],[data-mes]');

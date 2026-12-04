@@ -106,4 +106,5 @@ h2 small { font-size: 13px; text-transform: none; letter-spacing: 0; font-varian
 .btn.sec { background: var(--fundo); color: var(--texto); border: 1px solid var(--borda); }
 .btn.perigo { background: none; color: var(--perigo); border: 1px solid var(--borda); }
 .dica { font-size: 12.5px; color: var(--suave); margin: 4px 0 12px; }
+.aviso-backup { display: block; width: 100%; text-align: left; margin: 6px 0 0; font-weight: 600; color: var(--acento); }
 .aviso { font-size: 13px; padding: 10px 12px; background: var(--acento-fraco); border-radius: 10px; margin-bottom: 12px; }
