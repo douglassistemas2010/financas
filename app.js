@@ -21,7 +21,7 @@
   let estado = carregar();
   let mesVisto = hoje();
   let precisaRecarregar = false; // true quando uma versão nova do app foi instalada
-  const VERSAO_APP = '10'; // manter igual à VERSAO do sw.js
+  const VERSAO_APP = '11'; // manter igual à VERSAO do sw.js
 
   function vazio() { return { renda: [], fixas: [], ajustes: [], lanc: [], pagos: [] }; }
   function carregar() {
@@ -165,19 +165,21 @@
     const ini = hoje();
     const linhas = Array.from({ length: 12 }, (_, i) => { const ym = somaMes(ini, i); return { ym, ...resumo(ym) }; });
     const maxGasto = Math.max(1, ...linhas.map((x) => Math.max(x.gasto, x.renda)));
-    // Sobra acumulada: soma das sobras do primeiro mês da lista até o mês da linha
-    let acumulado = 0;
-    const comAcumulado = linhas.map((x) => { acumulado += x.saldo; return { ...x, acumulado }; });
-    const media = acumulado / linhas.length;
-    $('#listaMeses').innerHTML = comAcumulado.map((x, i) => `
+    // Cada mês mostra o total de despesas e a sobra; o rodapé soma os 12 meses
+    const totalGasto = linhas.reduce((s, x) => s + x.gasto, 0);
+    const totalSobra = linhas.reduce((s, x) => s + x.saldo, 0);
+    $('#listaMeses').innerHTML = linhas.map((x, i) => `
       <li style="--i:${i}"><button class="item ${x.ym === mesVisto ? 'ativo' : ''}" data-mes="${x.ym}">
         <span class="m">${rotuloCurto(x.ym).slice(0, 3)}</span>
         <span class="trilho"><i class="${x.gasto > x.renda ? 'alto' : ''}" style="width:${(x.gasto / maxGasto) * 100}%"></i></span>
-        <span class="val ${x.saldo < 0 ? 'neg' : ''}">${brl.format(x.saldo)}<small class="${x.acumulado < 0 ? 'neg' : ''}">acum. ${brl.format(x.acumulado)}</small></span>
+        <span class="val">
+          <span class="linha-val"><em>Despesas</em><span>${brl.format(x.gasto)}</span></span>
+          <span class="linha-val sobra ${x.saldo < 0 ? 'neg' : ''}"><em>Sobra</em><span>${brl.format(x.saldo)}</span></span>
+        </span>
       </button></li>`).join('') + `
       <li class="total" style="--i:12">
-        <div><span class="rotulo">Sobra em 12 meses</span><b class="${acumulado < 0 ? 'neg' : ''}">${brl.format(acumulado)}</b></div>
-        <div><span class="rotulo">Média por mês</span><b class="${media < 0 ? 'neg' : ''}">${brl.format(media)}</b></div>
+        <div><span class="rotulo">Despesas em 12 meses</span><b>${brl.format(totalGasto)}</b></div>
+        <div><span class="rotulo">Sobra em 12 meses</span><b class="${totalSobra < 0 ? 'neg' : ''}">${brl.format(totalSobra)}</b></div>
       </li>`;
   }
 

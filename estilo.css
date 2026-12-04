@@ -165,9 +165,12 @@ li.paga .nome { text-decoration: line-through; text-decoration-color: color-mix(
 .meses .trilho { flex: 1; height: 8px; background: var(--superficie-2); border-radius: 99px; overflow: hidden; }
 .meses .trilho i { display: block; height: 100%; background: linear-gradient(90deg, var(--hero-b), var(--acento)); border-radius: 99px; transform-origin: left; }
 .meses .trilho i.alto { background: linear-gradient(90deg, var(--hero-neg-b), var(--perigo)); }
-.meses .val { display: flex; flex-direction: column; align-items: flex-end; width: 118px; text-align: right; line-height: 1.25; }
-.meses .val small { font-size: 11.5px; font-weight: 500; color: var(--suave); }
-.meses .val small.neg { color: var(--perigo); }
+/* Dois valores por mês: despesas (discreto) e sobra (em destaque) */
+.meses .val { display: flex; flex-direction: column; gap: 2px; width: 150px; font-weight: 500; }
+.meses .linha-val { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12.5px; color: var(--suave); font-variant-numeric: tabular-nums; }
+.meses .linha-val em { font-style: normal; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
+.meses .linha-val.sobra { font-size: 15px; font-weight: 700; color: var(--acento); }
+.meses .linha-val.sobra.neg { color: var(--perigo); }
 /* Rodapé: total e média da sobra nos 12 meses */
 .meses li.total { display: flex; gap: 16px; padding: 16px 18px; background: var(--superficie-2); }
 .meses li.total > div { flex: 1; min-width: 0; }
