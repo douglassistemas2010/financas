@@ -50,7 +50,8 @@ html { touch-action: pan-y pinch-zoom; }
 body {
   font: 15px/1.4 var(--sans);
   color: var(--texto);
-  padding: 0 16px;
+  /* A página começa abaixo da barra de status/ilha dinâmica; sem isto o topo "grudado" descia sobre o card */
+  padding: env(safe-area-inset-top, 0px) 16px 0;
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
 }
@@ -61,10 +62,17 @@ main, section, .hero { min-width: 0; }
 
 #app { max-width: 520px; margin: 0 auto; padding-bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
 
+/* Faixa fixa sob a barra de status: o conteúdo que rola não aparece atrás do relógio/bateria */
+body::before {
+  content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); z-index: 7;
+  background: color-mix(in srgb, var(--fundo) 80%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
+}
+
 /* ---------- Topo (vidro) ---------- */
 .topo {
   display: flex; align-items: center; gap: 6px;
-  padding: 10px 0 8px;
+  padding: 8px 0 10px;
   position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
   background: color-mix(in srgb, var(--fundo) 80%, transparent);
   -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
@@ -83,7 +91,7 @@ main, section, .hero { min-width: 0; }
 /* ---------- Card principal ---------- */
 .hero {
   position: relative; overflow: hidden; margin-top: 8px;
-  border-radius: 28px; padding: 24px 22px 20px; color: #eafff4;
+  border-radius: 28px; padding: 24px 22px 20px; color: #eafff4; scroll-margin-top: 80px;
   background:
     radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, .16), transparent 55%),
     radial-gradient(80% 70% at 0% 100%, rgba(0, 0, 0, .28), transparent 60%),

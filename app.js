@@ -21,7 +21,7 @@
   let estado = carregar();
   let mesVisto = hoje();
   let precisaRecarregar = false; // true quando uma versão nova do app foi instalada
-  const VERSAO_APP = '8'; // manter igual à VERSAO do sw.js
+  const VERSAO_APP = '9'; // manter igual à VERSAO do sw.js
 
   function vazio() { return { renda: [], fixas: [], ajustes: [], lanc: [], pagos: [] }; }
   function carregar() {
