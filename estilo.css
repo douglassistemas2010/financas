@@ -29,7 +29,10 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 /* Sem isto, display:block/flex das classes anula o atributo hidden */
 [hidden] { display: none !important; }
-html, body { margin: 0; background: var(--fundo); }
+/* Sem rolagem horizontal: clip corta o excesso sem virar contêiner de rolagem (mantém o topo fixo) */
+html, body { margin: 0; background: var(--fundo); max-width: 100%; overflow-x: clip; overscroll-behavior-x: none; }
+html { touch-action: pan-y pinch-zoom; }
+main, section, .hero { min-width: 0; }
 body {
   font: 15px/1.4 "Plus Jakarta Sans", ui-sans-serif, sans-serif;
   color: var(--texto);
