@@ -21,7 +21,7 @@
   let estado = carregar();
   let mesVisto = hoje();
   let precisaRecarregar = false; // true quando uma versão nova do app foi instalada
-  const VERSAO_APP = '9'; // manter igual à VERSAO do sw.js
+  const VERSAO_APP = '10'; // manter igual à VERSAO do sw.js
 
   function vazio() { return { renda: [], fixas: [], ajustes: [], lanc: [], pagos: [] }; }
   function carregar() {
@@ -165,12 +165,20 @@
     const ini = hoje();
     const linhas = Array.from({ length: 12 }, (_, i) => { const ym = somaMes(ini, i); return { ym, ...resumo(ym) }; });
     const maxGasto = Math.max(1, ...linhas.map((x) => Math.max(x.gasto, x.renda)));
-    $('#listaMeses').innerHTML = linhas.map((x, i) => `
+    // Sobra acumulada: soma das sobras do primeiro mês da lista até o mês da linha
+    let acumulado = 0;
+    const comAcumulado = linhas.map((x) => { acumulado += x.saldo; return { ...x, acumulado }; });
+    const media = acumulado / linhas.length;
+    $('#listaMeses').innerHTML = comAcumulado.map((x, i) => `
       <li style="--i:${i}"><button class="item ${x.ym === mesVisto ? 'ativo' : ''}" data-mes="${x.ym}">
         <span class="m">${rotuloCurto(x.ym).slice(0, 3)}</span>
         <span class="trilho"><i class="${x.gasto > x.renda ? 'alto' : ''}" style="width:${(x.gasto / maxGasto) * 100}%"></i></span>
-        <span class="val ${x.saldo < 0 ? 'neg' : ''}">${brl.format(x.saldo)}</span>
-      </button></li>`).join('');
+        <span class="val ${x.saldo < 0 ? 'neg' : ''}">${brl.format(x.saldo)}<small class="${x.acumulado < 0 ? 'neg' : ''}">acum. ${brl.format(x.acumulado)}</small></span>
+      </button></li>`).join('') + `
+      <li class="total" style="--i:12">
+        <div><span class="rotulo">Sobra em 12 meses</span><b class="${acumulado < 0 ? 'neg' : ''}">${brl.format(acumulado)}</b></div>
+        <div><span class="rotulo">Média por mês</span><b class="${media < 0 ? 'neg' : ''}">${brl.format(media)}</b></div>
+      </li>`;
   }
 
   // ---------- Folha inferior (formulários) ----------
