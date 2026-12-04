@@ -20,6 +20,8 @@
   // ---------- Estado ----------
   let estado = carregar();
   let mesVisto = hoje();
+  let precisaRecarregar = false; // true quando uma versão nova do app foi instalada
+  const VERSAO_APP = '8'; // manter igual à VERSAO do sw.js
 
   function vazio() { return { renda: [], fixas: [], ajustes: [], lanc: [], pagos: [] }; }
   function carregar() {
@@ -76,6 +78,10 @@
   // Alterna "pago" de uma fixa (neste mês) ou de um lançamento; chave: 'f:ID' ou 'l:ID'
   function alternarPago(chave) {
     const [tipo, id] = chave.split(':');
+    setTimeout(() => { // pequeno "pop" no círculo recém-marcado
+      const el = document.querySelector(`[data-pagar="${chave}"][aria-pressed="true"]`);
+      if (el) el.classList.add('pop');
+    }, 0);
     if (tipo === 'l') {
       const l = estado.lanc.find((x) => x.id === id);
       if (l) l.pago = !l.pago;
@@ -89,14 +95,38 @@
   // ---------- Render ----------
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  function render() {
+  const reduzMovimento = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Anima um valor em R$ do número anterior até o novo (primeira vez: parte de zero)
+  function animarValor(el, para) {
+    const de = el._v === undefined ? 0 : el._v;
+    el._v = para;
+    cancelAnimationFrame(el._raf);
+    if (reduzMovimento || de === para) { el.textContent = brl.format(para); return; }
+    const t0 = performance.now(), dur = 520;
+    const passo = (t) => {
+      const p = Math.min(1, (t - t0) / dur);
+      el.textContent = brl.format(de + (para - de) * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) el._raf = requestAnimationFrame(passo);
+    };
+    el._raf = requestAnimationFrame(passo);
+  }
+
+  // animar: 'abre' (1ª vez), 'prox'/'ant' (troca de mês, com deslize) ou nada (marcar pago, editar)
+  function render(animar) {
     const r = resumo(mesVisto);
+    const main = $('#conteudo');
+    main.classList.remove('anima', 'prox', 'ant');
+    if (animar && !reduzMovimento) {
+      void main.offsetWidth; // reinicia as animações CSS
+      main.classList.add('anima');
+      if (animar === 'prox' || animar === 'ant') main.classList.add(animar);
+    }
     $('#mesAtual').textContent = rotuloMes(mesVisto);
-    const s = $('#saldo');
-    s.textContent = brl.format(r.saldo);
-    s.classList.toggle('neg', r.saldo < 0);
-    $('#renda').textContent = brl.format(r.renda);
-    $('#gasto').textContent = brl.format(r.gasto);
+    $('#hero').classList.toggle('neg', r.saldo < 0);
+    animarValor($('#saldo'), r.saldo);
+    animarValor($('#renda'), r.renda);
+    animarValor($('#gasto'), r.gasto);
     const pct = r.renda > 0 ? Math.min(100, (r.gasto / r.renda) * 100) : (r.gasto > 0 ? 100 : 0);
     const b = $('#barraGasto');
     b.style.width = pct + '%';
@@ -112,19 +142,19 @@
     $('#totalLanc').textContent = brl.format(r.tl);
     $('#totalFixas').textContent = brl.format(r.tf);
 
-    $('#falta').textContent = brl.format(r.falta);
+    animarValor($('#falta'), r.falta);
     $('#pagoTotal').textContent = r.pago > 0 ? `pago ${brl.format(r.pago)}` : '';
 
     // O círculo à esquerda marca como pago com 1 toque; o resto da linha abre a edição
-    $('#listaLanc').innerHTML = r.lanc.map((l) => `
-      <li class="${l.pago ? 'paga' : ''}">
+    $('#listaLanc').innerHTML = r.lanc.map((l, i) => `
+      <li class="${l.pago ? 'paga' : ''}" style="--i:${i}">
         <button class="check" data-pagar="l:${l.id}" aria-pressed="${!!l.pago}" aria-label="Marcar ${esc(l.nome)} como pago"></button>
         <button class="item" data-lanc="${l.id}">
           <span class="nome">${esc(l.nome)}</span><span class="val">${brl.format(l.valor)}</span>
         </button></li>`).join('');
 
-    $('#listaFixas').innerHTML = r.fixas.map((f) => `
-      <li class="${f.pago ? 'paga' : ''}">
+    $('#listaFixas').innerHTML = r.fixas.map((f, i) => `
+      <li class="${f.pago ? 'paga' : ''}" style="--i:${i + r.lanc.length}">
         <button class="check" data-pagar="f:${f.id}" aria-pressed="${f.pago}" aria-label="Marcar ${esc(f.nome)} como pago"></button>
         <button class="item ${f.pulada ? 'pulada' : ''}" data-fixa="${f.id}">
           <span class="nome">${esc(f.nome)}</span>
@@ -135,8 +165,8 @@
     const ini = hoje();
     const linhas = Array.from({ length: 12 }, (_, i) => { const ym = somaMes(ini, i); return { ym, ...resumo(ym) }; });
     const maxGasto = Math.max(1, ...linhas.map((x) => Math.max(x.gasto, x.renda)));
-    $('#listaMeses').innerHTML = linhas.map((x) => `
-      <li><button class="item ${x.ym === mesVisto ? 'ativo' : ''}" data-mes="${x.ym}">
+    $('#listaMeses').innerHTML = linhas.map((x, i) => `
+      <li style="--i:${i}"><button class="item ${x.ym === mesVisto ? 'ativo' : ''}" data-mes="${x.ym}">
         <span class="m">${rotuloCurto(x.ym).slice(0, 3)}</span>
         <span class="trilho"><i class="${x.gasto > x.renda ? 'alto' : ''}" style="width:${(x.gasto / maxGasto) * 100}%"></i></span>
         <span class="val ${x.saldo < 0 ? 'neg' : ''}">${brl.format(x.saldo)}</span>
@@ -144,15 +174,33 @@
   }
 
   // ---------- Folha inferior (formulários) ----------
+  let timerFechar = null;
   function abrirFolha(html) {
+    clearTimeout(timerFechar); // reabrir durante o fechamento cancela o fechamento
+    fechando = false;
+    $('#folha').classList.remove('saindo');
+    $('#fundo').classList.remove('saindo');
     $('#folha').innerHTML = html;
     $('#folha').hidden = false;
     $('#fundo').hidden = false;
   }
+  let fechando = false;
   function fecharFolha() {
-    $('#folha').hidden = true;
-    $('#fundo').hidden = true;
-    $('#folha').innerHTML = '';
+    if ($('#folha').hidden || fechando) return;
+    const fim = () => {
+      fechando = false;
+      $('#folha').hidden = true;
+      $('#fundo').hidden = true;
+      $('#folha').innerHTML = '';
+      $('#folha').classList.remove('saindo');
+      $('#fundo').classList.remove('saindo');
+      if (precisaRecarregar) location.reload(); // atualização chegou com a folha aberta
+    };
+    if (reduzMovimento) return fim();
+    fechando = true;
+    $('#folha').classList.add('saindo');
+    $('#fundo').classList.add('saindo');
+    timerFechar = setTimeout(fim, 210);
   }
   $('#fundo').addEventListener('click', fecharFolha);
 
@@ -275,7 +323,7 @@
       <button class="btn sec" id="mExportar">Salvar backup (WhatsApp / Arquivos)</button>
       <button class="btn sec" id="mImportar">Restaurar backup</button>
       <input type="file" id="arquivo" accept="application/json,.json" hidden>
-      <p class="dica">Os dados ficam só neste aparelho. Exporte um backup de vez em quando.</p>`);
+      <p class="dica">Os dados ficam só neste aparelho. Salve um backup de vez em quando. Versão ${VERSAO_APP}.</p>`);
     $('#mSalario').addEventListener('click', folhaSalario);
     $('#mNubank').addEventListener('click', folhaNubank);
     $('#mExportar').addEventListener('click', exportar);
@@ -382,9 +430,28 @@
   }
 
   // ---------- Eventos ----------
-  $('#mesAnterior').addEventListener('click', () => { mesVisto = somaMes(mesVisto, -1); render(); });
-  $('#mesProximo').addEventListener('click', () => { mesVisto = somaMes(mesVisto, 1); render(); });
-  $('#mesAtual').addEventListener('click', () => { mesVisto = hoje(); render(); });
+  // Troca de mês com deslize na direção certa
+  function irParaMes(ym) {
+    if (ym === mesVisto) return;
+    const dir = ym > mesVisto ? 'prox' : 'ant';
+    mesVisto = ym;
+    render(dir);
+  }
+  $('#mesAnterior').addEventListener('click', () => irParaMes(somaMes(mesVisto, -1)));
+  $('#mesProximo').addEventListener('click', () => irParaMes(somaMes(mesVisto, 1)));
+  $('#mesAtual').addEventListener('click', () => irParaMes(hoje()));
+
+  // Deslizar o dedo na horizontal troca de mês (ignora rolagem vertical e folhas abertas)
+  let toque = null;
+  document.addEventListener('touchstart', (e) => {
+    toque = $('#folha').hidden && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!toque) return;
+    const dx = e.changedTouches[0].clientX - toque.x, dy = e.changedTouches[0].clientY - toque.y;
+    toque = null;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8) irParaMes(somaMes(mesVisto, dx < 0 ? 1 : -1));
+  }, { passive: true });
   $('#novo').addEventListener('click', folhaNovo);
   $('#avisoBackup').addEventListener('click', exportar);
   $('#abrirMenu').addEventListener('click', folhaMenu);
@@ -394,9 +461,23 @@
     if (t.dataset.pagar) alternarPago(t.dataset.pagar);
     else if (t.dataset.lanc) folhaLanc(t.dataset.lanc);
     else if (t.dataset.fixa) folhaFixa(t.dataset.fixa);
-    else { mesVisto = t.dataset.mes; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    else { irParaMes(t.dataset.mes); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   });
 
-  render();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  render('abre');
+
+  // Atualização automática: confere versão nova ao abrir/voltar ao app e recarrega quando ela assume
+  if ('serviceWorker' in navigator) {
+    const tinhaControle = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+      const conferir = () => reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) conferir(); });
+      conferir();
+    }).catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!tinhaControle) return; // primeira instalação: nada a recarregar
+      precisaRecarregar = true;
+      if ($('#folha').hidden) location.reload(); // com folha aberta, espera fechar para não perder o que está digitando
+    });
+  }
 })();
