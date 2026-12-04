@@ -6,7 +6,8 @@
  *   renda:   [{ de: 'AAAA-MM', valor }]            salário líquido, vale do mês "de" em diante
  *   fixas:   [{ id, nome, valor, de, ate|null }]   despesa recorrente mensal
  *   ajustes: [{ fid, mes, valor|null }]            exceção de uma fixa em um mês (null = pular)
- *   lanc:    [{ id, mes, nome, valor, grupo|null }] lançamento avulso; parcelas partilham "grupo"
+ *   lanc:    [{ id, mes, nome, valor, grupo|null, pago? }] lançamento avulso; parcelas partilham "grupo"
+ *   pagos:   ['fid|AAAA-MM', ...]                  fixas marcadas como pagas em cada mês
  */
 (() => {
   'use strict';
@@ -20,7 +21,7 @@
   let estado = carregar();
   let mesVisto = hoje();
 
-  function vazio() { return { renda: [], fixas: [], ajustes: [], lanc: [] }; }
+  function vazio() { return { renda: [], fixas: [], ajustes: [], lanc: [], pagos: [] }; }
   function carregar() {
     try { return Object.assign(vazio(), JSON.parse(localStorage.getItem(CHAVE)) || {}); }
     catch { return vazio(); }
@@ -51,7 +52,13 @@
       .filter((f) => f.de <= ym && (!f.ate || ym <= f.ate))
       .map((f) => {
         const aj = estado.ajustes.find((a) => a.fid === f.id && a.mes === ym);
-        return { ...f, efetivo: aj ? (aj.valor === null ? 0 : aj.valor) : f.valor, ajustada: !!aj, pulada: !!aj && aj.valor === null };
+        return {
+          ...f,
+          efetivo: aj ? (aj.valor === null ? 0 : aj.valor) : f.valor,
+          ajustada: !!aj,
+          pulada: !!aj && aj.valor === null,
+          pago: estado.pagos.includes(`${f.id}|${ym}`),
+        };
       });
   }
   const lancDo = (ym) => estado.lanc.filter((l) => l.mes === ym);
@@ -60,7 +67,23 @@
     const tf = fixas.reduce((s, f) => s + f.efetivo, 0);
     const tl = lanc.reduce((s, l) => s + l.valor, 0);
     const renda = rendaDo(ym);
-    return { fixas, lanc, tf, tl, renda, gasto: tf + tl, saldo: renda - tf - tl };
+    // Quanto já foi pago (fixas marcadas + lançamentos marcados) e quanto falta
+    const pago = fixas.filter((f) => f.pago).reduce((s, f) => s + f.efetivo, 0)
+      + lanc.filter((l) => l.pago).reduce((s, l) => s + l.valor, 0);
+    return { fixas, lanc, tf, tl, renda, gasto: tf + tl, saldo: renda - tf - tl, pago, falta: tf + tl - pago };
+  }
+
+  // Alterna "pago" de uma fixa (neste mês) ou de um lançamento; chave: 'f:ID' ou 'l:ID'
+  function alternarPago(chave) {
+    const [tipo, id] = chave.split(':');
+    if (tipo === 'l') {
+      const l = estado.lanc.find((x) => x.id === id);
+      if (l) l.pago = !l.pago;
+    } else {
+      const k = `${id}|${mesVisto}`;
+      estado.pagos = estado.pagos.includes(k) ? estado.pagos.filter((x) => x !== k) : [...estado.pagos, k];
+    }
+    salvar();
   }
 
   // ---------- Render ----------
@@ -89,16 +112,24 @@
     $('#totalLanc').textContent = brl.format(r.tl);
     $('#totalFixas').textContent = brl.format(r.tf);
 
+    $('#falta').textContent = brl.format(r.falta);
+    $('#pagoTotal').textContent = r.pago > 0 ? `pago ${brl.format(r.pago)}` : '';
+
+    // O círculo à esquerda marca como pago com 1 toque; o resto da linha abre a edição
     $('#listaLanc').innerHTML = r.lanc.map((l) => `
-      <li><button class="item" data-lanc="${l.id}">
-        <span class="nome">${esc(l.nome)}</span><span class="val">${brl.format(l.valor)}</span>
-      </button></li>`).join('');
+      <li class="${l.pago ? 'paga' : ''}">
+        <button class="check" data-pagar="l:${l.id}" aria-pressed="${!!l.pago}" aria-label="Marcar ${esc(l.nome)} como pago"></button>
+        <button class="item" data-lanc="${l.id}">
+          <span class="nome">${esc(l.nome)}</span><span class="val">${brl.format(l.valor)}</span>
+        </button></li>`).join('');
 
     $('#listaFixas').innerHTML = r.fixas.map((f) => `
-      <li><button class="item ${f.pulada ? 'pulada' : ''}" data-fixa="${f.id}">
-        <span class="nome">${esc(f.nome)}</span>
-        <span class="val ${f.ajustada && !f.pulada ? 'ajustado' : ''}">${brl.format(f.efetivo)}</span>
-      </button></li>`).join('');
+      <li class="${f.pago ? 'paga' : ''}">
+        <button class="check" data-pagar="f:${f.id}" aria-pressed="${f.pago}" aria-label="Marcar ${esc(f.nome)} como pago"></button>
+        <button class="item ${f.pulada ? 'pulada' : ''}" data-fixa="${f.id}">
+          <span class="nome">${esc(f.nome)}</span>
+          <span class="val ${f.ajustada && !f.pulada ? 'ajustado' : ''}">${brl.format(f.efetivo)}</span>
+        </button></li>`).join('');
 
     // visão dos 12 meses a partir do mês atual do calendário
     const ini = hoje();
@@ -358,9 +389,10 @@
   $('#avisoBackup').addEventListener('click', exportar);
   $('#abrirMenu').addEventListener('click', folhaMenu);
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-lanc],[data-fixa],[data-mes]');
+    const t = e.target.closest('[data-pagar],[data-lanc],[data-fixa],[data-mes]');
     if (!t) return;
-    if (t.dataset.lanc) folhaLanc(t.dataset.lanc);
+    if (t.dataset.pagar) alternarPago(t.dataset.pagar);
+    else if (t.dataset.lanc) folhaLanc(t.dataset.lanc);
     else if (t.dataset.fixa) folhaFixa(t.dataset.fixa);
     else { mesVisto = t.dataset.mes; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   });
