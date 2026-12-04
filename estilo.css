@@ -27,6 +27,8 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* Sem isto, display:block/flex das classes anula o atributo hidden */
+[hidden] { display: none !important; }
 html, body { margin: 0; background: var(--fundo); }
 body {
   font: 15px/1.4 "Plus Jakarta Sans", ui-sans-serif, sans-serif;
@@ -94,15 +96,20 @@ h2 small { font-size: 13px; text-transform: none; letter-spacing: 0; font-varian
 .folha h3 { margin: 0 0 14px; font-size: 18px; }
 .campo { display: block; margin-bottom: 12px; }
 .campo span { display: block; font-size: 12px; font-weight: 600; color: var(--suave); margin-bottom: 4px; }
-.campo input, .campo textarea { width: 100%; padding: 13px 14px; border-radius: 12px; border: 1px solid var(--borda); background: var(--fundo); font-size: 17px; }
+.campo input, .campo textarea { display: block; width: 100%; min-width: 0; max-width: 100%; height: 50px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--borda); background: var(--fundo); font-size: 17px; -webkit-appearance: none; appearance: none; }
+/* Lista de meses com o mesmo visual dos campos de texto */
+.campo select { display: block; width: 100%; min-width: 0; height: 50px; padding: 0 36px 0 14px; border-radius: 12px; border: 1px solid var(--borda); background: var(--fundo) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%238a968f' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center; font: inherit; font-size: 17px; color: inherit; text-transform: capitalize; -webkit-appearance: none; appearance: none; text-overflow: ellipsis; }
+.campo select:focus { outline: 2px solid var(--acento); border-color: transparent; }
+.campo textarea { height: auto; padding: 13px 14px; }
 .campo textarea { min-height: 150px; resize: vertical; font-size: 15px; }
 .campo input:focus, .campo textarea:focus { outline: 2px solid var(--acento); border-color: transparent; }
-.linha { display: flex; gap: 10px; }
-.linha .campo { flex: 1; }
+.linha { display: flex; gap: 12px; }
+.linha .campo { flex: 1 1 0; min-width: 0; }
+.linha .campo:last-child:not(:first-child) { flex: 0 0 38%; }
 .abas { display: flex; background: var(--fundo); border-radius: 12px; padding: 3px; margin-bottom: 14px; }
 .abas button { flex: 1; padding: 9px; border-radius: 10px; font-weight: 600; color: var(--suave); }
 .abas button.on { background: var(--superficie); color: var(--texto); box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
-.btn { display: block; width: 100%; padding: 15px; border-radius: 14px; font-weight: 700; background: var(--acento); color: var(--fundo); margin-top: 6px; }
+.btn { display: block; width: 100%; padding: 15px; border-radius: 14px; font-weight: 700; background: var(--acento); color: var(--fundo); margin-top: 10px; }
 .btn.sec { background: var(--fundo); color: var(--texto); border: 1px solid var(--borda); }
 .btn.perigo { background: none; color: var(--perigo); border: 1px solid var(--borda); }
 .dica { font-size: 12.5px; color: var(--suave); margin: 4px 0 12px; }

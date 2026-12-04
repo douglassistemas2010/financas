@@ -133,13 +133,22 @@
     return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
   }
 
+  // Lista de meses (12 atrás até 24 à frente): evita o input type=month, que no iOS corta o texto
+  function seletorMes(id, selecionado) {
+    const ini = somaMes(hoje(), -12);
+    const ops = Array.from({ length: 37 }, (_, i) => somaMes(ini, i));
+    if (!ops.includes(selecionado)) ops.push(selecionado);
+    return `<select id="${id}">${ops.sort().map((ym) =>
+      `<option value="${ym}" ${ym === selecionado ? 'selected' : ''}>${rotuloMes(ym)}</option>`).join('')}</select>`;
+  }
+
   function folhaNovo() {
     abrirFolha(`
       <div class="abas"><button class="on" data-aba="lanc">Lançamento</button><button data-aba="fixa">Fixa mensal</button></div>
       <label class="campo"><span>Valor</span><input id="fValor" inputmode="decimal" placeholder="0,00" autofocus></label>
       <label class="campo"><span>Descrição</span><input id="fNome" placeholder="Ex.: Farmácia" autocomplete="off"></label>
       <div class="linha">
-        <label class="campo"><span id="rotMes">Mês</span><input id="fMes" type="month" value="${mesVisto}"></label>
+        <label class="campo"><span id="rotMes">Mês</span>${seletorMes('fMes', mesVisto)}</label>
         <label class="campo" id="campoParc"><span>Parcelas</span><input id="fParc" inputmode="numeric" value="1"></label>
       </div>
       <button class="btn" id="salvarNovo">Salvar</button>`);
@@ -249,7 +258,7 @@
       <p class="dica">Vale de um mês em diante, até você alterar de novo. Valor atual em ${rotuloMes(mesVisto)}: ${brl.format(rendaDo(mesVisto))}.</p>
       <div class="linha">
         <label class="campo"><span>Valor</span><input id="sValor" inputmode="decimal" value="${String(rendaDo(mesVisto) || '').replace('.', ',')}"></label>
-        <label class="campo"><span>A partir de</span><input id="sMes" type="month" value="${mesVisto}"></label>
+        <label class="campo"><span>A partir de</span>${seletorMes('sMes', mesVisto)}</label>
       </div>
       <button class="btn" id="sSalvar">Salvar</button>`);
     $('#sSalvar').addEventListener('click', () => {
