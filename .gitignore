@@ -1,0 +1,4 @@
+# Dados pessoais nunca vão para o repositório
+dados_privados/
+*.xlsx
+financas-backup-*.json
